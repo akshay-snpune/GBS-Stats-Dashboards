@@ -95,7 +95,7 @@ statistics.get('/dashboard', async (c) => {
     const bySource: Record<string, number> = {};
     const byMetric: Record<string, number> = {};
 
-    stats.forEach(stat => {
+    stats.forEach((stat: any) => {
       bySource[stat.sourceApp] = (bySource[stat.sourceApp] || 0) + 1;
       byMetric[stat.metricName] = (byMetric[stat.metricName] || 0) + 1;
     });
@@ -137,7 +137,7 @@ statistics.get('/by-app', async (c) => {
 
     const appsData: StatsByApp['apps'] = {};
 
-    stats.forEach(stat => {
+    stats.forEach((stat: any) => {
       const appName = stat.sourceApp;
 
       if (!appsData[appName]) {
@@ -193,8 +193,8 @@ statistics.get('/by-app', async (c) => {
     Object.keys(appsData).forEach(appName => {
       const metrics = new Set<string>();
       stats
-        .filter(s => s.sourceApp === appName)
-        .forEach(s => metrics.add(s.metricName));
+        .filter((s: any) => s.sourceApp === appName)
+        .forEach((s: any) => metrics.add(s.metricName));
       
       appsData[appName].metrics = Array.from(metrics).sort();
       appsData[appName].uniqueMetrics = metrics.size;
@@ -226,7 +226,7 @@ statistics.get('/metrics', async (c) => {
     for (const source of sources) {
       const metrics = await StatisticRepository.getMetricsByApp(source);
       metricsBySource[source] = metrics;
-      metrics.forEach(m => allMetrics.add(m));
+      metrics.forEach((m: string) => allMetrics.add(m));
     }
 
     return c.json({

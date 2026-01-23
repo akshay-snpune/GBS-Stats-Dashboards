@@ -22,7 +22,7 @@ export class StatisticRepository {
       throw new Error('Missing required fields: sourceApp, metricName, aggregationType, visualizationHint');
     }
 
-    const data: Prisma.StatisticCreateInput = {
+    const data: any = {
       sourceApp,
       metricName,
       timestamp: new Date(stat.timestamp),
@@ -87,7 +87,7 @@ export class StatisticRepository {
     limit?: number;
     offset?: number;
   }) {
-    const where: Prisma.StatisticWhereInput = {};
+    const where: any = {};
 
     if (params.sourceApp) where.sourceApp = params.sourceApp;
     if (params.metricName) where.metricName = params.metricName;
@@ -113,7 +113,7 @@ export class StatisticRepository {
       select: { sourceApp: true },
       distinct: ['sourceApp'],
     });
-    return result.map(r => r.sourceApp);
+    return result.map((r: { sourceApp: string }) => r.sourceApp);
   }
 
   /**
@@ -125,7 +125,7 @@ export class StatisticRepository {
       select: { metricName: true },
       distinct: ['metricName'],
     });
-    return result.map(r => r.metricName);
+    return result.map((r: { metricName: string }) => r.metricName);
   }
 
   /**
