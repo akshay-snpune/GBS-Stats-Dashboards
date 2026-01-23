@@ -1,0 +1,62 @@
+// Prisma schema for GBS Statistics Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Statistic {
+  id               Int       @id @default(autoincrement())
+  sourceApp        String    @map("source_app") @db.VarChar(100)
+  metricName       String    @map("metric_name") @db.VarChar(200)
+  timestamp        DateTime  @db.DateTime(0)
+  unit             String    @db.VarChar(50)
+  aggregationType  String    @map("aggregation_type") @db.VarChar(20)
+  visualizationHint String   @map("visualization_hint") @db.VarChar(50)
+  
+  // Flexible value storage
+  numericValue     Float?    @map("numeric_value") @db.Float
+  stringValue      String?   @map("string_value") @db.VarChar(500)
+  jsonValue        Json?     @map("json_value")
+  
+  // Time series specific
+  interval         String?   @db.VarChar(20)
+  
+  // Status specific
+  status           String?   @db.VarChar(50)
+  statusLevel      String?   @map("status_level") @db.VarChar(20)
+  message          String?   @db.Text
+  
+  // Optional metadata
+  tags             Json?
+  statMetadata     Json?     @map("stat_metadata")
+  
+  // Audit
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(0)
+
+  @@index([sourceApp, metricName], map: "idx_source_metric")
+  @@index([timestamp, sourceApp], map: "idx_timestamp_app")
+  @@index([createdAt], map: "idx_created_at")
+  @@map("statistics")
+}
+
+model RegisteredApp {
+  id                        Int       @id @default(autoincrement())
+  appName                   String    @unique @map("app_name") @db.VarChar(100)
+  appUrl                    String    @map("app_url") @db.VarChar(500)
+  statisticsEndpoint        String    @map("statistics_endpoint") @db.VarChar(200)
+  description               String?   @db.Text
+  isActive                  Boolean   @default(true) @map("is_active")
+  collectionIntervalMinutes Int       @default(5) @map("collection_interval_minutes")
+  
+  registeredAt              DateTime  @default(now()) @map("registered_at") @db.DateTime(0)
+  lastCollected             DateTime? @map("last_collected") @db.DateTime(0)
+  updatedAt                 DateTime  @updatedAt @map("updated_at") @db.DateTime(0)
+
+  @@index([isActive])
+  @@map("registered_apps")
+}

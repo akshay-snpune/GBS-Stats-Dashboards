@@ -1,6 +1,6 @@
 # MySQL Database Integration
 
-This application uses MySQL to persist statistics and registered applications.
+This application uses MySQL with Prisma ORM to persist statistics and registered applications.
 
 ## Quick Setup
 
@@ -40,38 +40,46 @@ EXIT;
 
 Copy the example environment file:
 ```bash
-cd backend
+cd backend-node
 cp .env.example .env
 ```
 
 Edit `.env` and update the database URL:
 ```
-DATABASE_URL="mysql+pymysql://gbs_user:your_password@localhost:3306/gbs_stats"
+DATABASE_URL="mysql://root:your_password@localhost:3306/gbs_stats"
 ```
 
-### 4. Install Python Dependencies
+### 4. Install Node.js Dependencies
 
 ```bash
-cd backend
-source ../stats.venv/bin/activate
-pip install -r requirements.txt
+cd backend-node
+npm install
 ```
 
 ### 5. Initialize Database
 
+Generate Prisma Client and push schema:
 ```bash
-python init_db.py
+npm run db:generate
+npm run db:push
 ```
 
-To reset and reload test data:
+To seed with test data:
 ```bash
-python init_db.py --drop --load-test-data
+npm run db:seed
 ```
 
 ### 6. Start Application
 
 ```bash
-uvicorn app.main:app --reload
+npm start
+# Or for development with watch mode:
+npm run dev
+```
+
+Or use the startup script from root:
+```bash
+./start-backend.sh
 ```
 
 ## Database Schema
@@ -97,7 +105,7 @@ Stores all types of statistics with flexible schema.
 | status_level | VARCHAR(20) | success, warning, error, info |
 | message | TEXT | Status message |
 | tags | JSON | Optional metadata tags |
-| metadata | JSON | Additional context |
+| stat_metadata | JSON | Additional context |
 | created_at | DATETIME | Record creation timestamp |
 
 **Indexes:**

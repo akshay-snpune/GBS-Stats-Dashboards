@@ -2,22 +2,21 @@
 
 ## Overview
 
-The GBS Statistics Dashboard now uses **SQLAlchemy ORM** with support for both **SQLite** (development) and **MySQL** (production) databases.
+The GBS Statistics Dashboard uses **Prisma ORM** with **MySQL** database for persistent storage of statistics and registered applications.
 
-## What Changed
+## What Changed from Python Version
 
-### Before (In-Memory Storage)
-- Statistics stored in Python list: `statistics_store = []`
-- Registered apps stored in dictionary: `registered_apps = {}`
-- Data lost on application restart
-- No persistence, queries, or analytics
+### Before (Python + In-Memory/SQLAlchemy)
+- Statistics stored with SQLAlchemy ORM
+- Mixed SQLite (dev) / MySQL (prod) support
+- Python-based repository pattern
 
-### After (Database Storage)
-- **Persistent storage** in SQLite/MySQL
-- **Structured schema** with indexes for performance
-- **Full CRUD operations** via repository pattern
-- **Query capabilities** (filtering, pagination, aggregation)
-- **Data retention** across restarts
+### After (Node.js + Prisma)
+- **Prisma ORM** with type-safe database access
+- **MySQL only** (production-ready)
+- **Auto-generated TypeScript types** from schema
+- **Better type safety** throughout the stack
+- **Faster queries** with optimized Prisma engine
 
 ## Database Architecture
 
@@ -67,17 +66,17 @@ Stores registered external applications:
 ## Code Structure
 
 ```
-backend/
-├── app/
+backend-node/
+├── src/
 │   ├── db/
-│   │   ├── __init__.py          # Database configuration & session management
-│   │   ├── models.py            # SQLAlchemy models (StatisticDB, RegisteredAppDB)
-│   │   └── repository.py        # Data access layer (CRUD operations)
-│   └── api/routes/
-│       ├── statistics.py        # Updated to use database
-│       └── registry.py          # Updated to use database
-├── init_db.py                   # Database initialization script
-├── gbs_stats.db                 # SQLite database file
+│   │   ├── client.ts            # Prisma client configuration
+│   │   ├── repository.ts        # Data access layer (CRUD operations)
+│   │   └── seed.ts              # Database seeding
+│   └── routes/
+│       ├── statistics.ts        # Statistics API endpoints
+│       └── registry.ts          # App registry endpoints
+├── prisma/
+│   └── schema.prisma            # Prisma schema definition
 └── .env.example                 # Configuration template
 ```
 
