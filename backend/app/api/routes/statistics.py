@@ -5,9 +5,14 @@ Endpoints for ingesting, retrieving, and aggregating statistics.
 """
 
 from typing import List, Any, Dict
+from datetime import datetime, timedelta
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, status, Depends
+from sqlalchemy.orm import Session
 
+from app.db import get_db
+from app.db.repository import StatisticRepository
+from app.db.models import StatisticDB
 from app.schemas import (
     StatisticsIngestRequest,
     StatisticsIngestResponse,
@@ -26,9 +31,6 @@ from app.utils.logger import setup_logger
 logger = setup_logger(__name__)
 router = APIRouter()
 
-# In-memory storage (in production, use a database or time-series DB)
-statistics_store: List[BaseStatistic] = []
-
 
 @router.post(
     "/ingest",
@@ -37,6 +39,7 @@ statistics_store: List[BaseStatistic] = []
 )
 async def ingest_statistics(
     request: StatisticsIngestRequest,
+    db: Session = Depends(get_db),
 ) -> StatisticsIngestResponse:
     """
     Ingest statistics from external sources.
@@ -45,6 +48,7 @@ async def ingest_statistics(
     
     Args:
         request: Batch of statistics to ingest
+        db: Database session
         
     Returns:
         Ingestion summary
@@ -69,7 +73,8 @@ async def ingest_statistics(
             else:
                 stat = BaseStatistic(**stat_data)
             
-            statistics_store.append(stat)
+            # Save to database
+            StatisticRepository.create_statistic(db, stat)
             ingested_count += 1
             
         except Exception as e:
@@ -95,6 +100,7 @@ async def get_raw_statistics(
     metric_name: str | None = Query(default=None, description="Filter by metric name"),
     limit: int = Query(default=100, ge=1, le=1000, description="Maximum results"),
     offset: int = Query(default=0, ge=0, description="Results offset"),
+    db: Session = Depends(get_db),
 ) -> List[Dict[str, Any]]:
     """
     Retrieve raw statistics with optional filtering.
@@ -104,24 +110,22 @@ async def get_raw_statistics(
         metric_name: Filter by metric name
         limit: Maximum number of results
         offset: Results offset for pagination
+        db: Database session
         
     Returns:
         List of raw statistics
     """
-    filtered_stats = statistics_store
-    
-    # Apply filters
-    if source_app:
-        filtered_stats = [s for s in filtered_stats if s.source_app == source_app]
-    
-    if metric_name:
-        filtered_stats = [s for s in filtered_stats if s.metric_name == metric_name]
-    
-    # Apply pagination
-    paginated_stats = filtered_stats[offset:offset + limit]
+    # Query from database
+    db_stats = StatisticRepository.get_statistics(
+        db=db,
+        source_app=source_app,
+        metric_name=metric_name,
+        limit=limit,
+        offset=offset,
+    )
     
     # Convert to dictionaries
-    return [stat.model_dump() for stat in paginated_stats]
+    return [_db_stat_to_dict(stat) for stat in db_stats]
 
 
 @router.get(
@@ -136,6 +140,7 @@ async def get_aggregated_statistics(
         le=1440,
         description="Time window for aggregation in minutes",
     ),
+    db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """
     Get aggregated statistics over time windows.
@@ -144,25 +149,28 @@ async def get_aggregated_statistics(
         metric_name: Filter by metric name
         source_app: Filter by source application
         time_window_minutes: Time window size in minutes
+        db: Database session
         
     Returns:
         Aggregated statistics
     """
-    filtered_stats = statistics_store
+    # Query statistics from database
+    db_stats = StatisticRepository.get_statistics(
+        db=db,
+        source_app=source_app,
+        metric_name=metric_name,
+        limit=10000,
+    )
     
-    # Apply filters
-    if source_app:
-        filtered_stats = [s for s in filtered_stats if s.source_app == source_app]
-    
-    if metric_name:
-        filtered_stats = [s for s in filtered_stats if s.metric_name == metric_name]
-    
-    if not filtered_stats:
+    if not db_stats:
         return {"aggregated": [], "total_windows": 0}
+    
+    # Convert to pydantic models for aggregator
+    statistics = [_db_stat_to_base_statistic(stat) for stat in db_stats]
     
     # Aggregate by time window
     aggregated = statistics_aggregator.aggregate_by_time_window(
-        filtered_stats,
+        statistics,
         window_minutes=time_window_minutes,
     )
     
@@ -176,16 +184,32 @@ async def get_aggregated_statistics(
 @router.get(
     "/dashboard",
 )
-async def get_dashboard_data() -> Dict[str, Any]:
+async def get_dashboard_data(
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
     """
     Get dashboard-ready statistics summary.
     
     Organizes statistics by type with visualization hints for the frontend.
     
+    Args:
+        db: Database session
+    
     Returns:
         Dashboard summary with categorized statistics
     """
-    if not statistics_store:
+    # Get recent statistics (last 24 hours)
+    end_time = datetime.now()
+    start_time = end_time - timedelta(days=1)
+    
+    db_stats = StatisticRepository.get_statistics(
+        db=db,
+        start_time=start_time,
+        end_time=end_time,
+        limit=1000,
+    )
+    
+    if not db_stats:
         return {
             "total_statistics": 0,
             "counters": [],
@@ -196,7 +220,9 @@ async def get_dashboard_data() -> Dict[str, Any]:
             "by_metric": {},
         }
     
-    summary = statistics_aggregator.get_dashboard_summary(statistics_store)
+    # Convert to pydantic models for aggregator
+    statistics = [_db_stat_to_base_statistic(stat) for stat in db_stats]
+    summary = statistics_aggregator.get_dashboard_summary(statistics)
     
     return summary
 
@@ -205,34 +231,51 @@ async def get_dashboard_data() -> Dict[str, Any]:
     "/clear",
     status_code=status.HTTP_204_NO_CONTENT,
 )
-async def clear_statistics() -> None:
+async def clear_statistics(
+    db: Session = Depends(get_db),
+) -> None:
     """
     Clear all stored statistics.
     
     Useful for testing and development.
+    
+    Args:
+        db: Database session
     """
-    global statistics_store
-    statistics_store = []
-    logger.info("Cleared all statistics")
+    # Delete all statistics older than now (effectively all)
+    count = StatisticRepository.delete_old_statistics(db, datetime.now())
+    logger.info(f"Cleared {count} statistics")
 
 
 @router.get(
     "/metrics",
 )
-async def list_metrics() -> Dict[str, Any]:
+async def list_metrics(
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
     """
     List all available metrics.
+    
+    Args:
+        db: Database session
     
     Returns:
         Summary of available metrics and sources
     """
-    metrics = set(stat.metric_name for stat in statistics_store)
-    sources = set(stat.source_app for stat in statistics_store)
+    sources = StatisticRepository.get_all_source_apps(db)
+    
+    metrics_by_app = {}
+    all_metrics = set()
+    for source in sources:
+        metrics = StatisticRepository.get_metrics_by_app(db, source)
+        metrics_by_app[source] = metrics
+        all_metrics.update(metrics)
     
     return {
-        "metrics": sorted(list(metrics)),
-        "sources": sorted(list(sources)),
-        "total_metrics": len(metrics),
+        "metrics": sorted(list(all_metrics)),
+        "sources": sorted(sources),
+        "metrics_by_source": metrics_by_app,
+        "total_metrics": len(all_metrics),
         "total_sources": len(sources),
     }
 
@@ -240,24 +283,40 @@ async def list_metrics() -> Dict[str, Any]:
 @router.get(
     "/by-app",
 )
-async def get_statistics_by_app() -> Dict[str, Any]:
+async def get_statistics_by_app(
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
     """
     Get statistics organized by source application.
     
     Returns detailed breakdown of each application's statistics including
     KPIs, time series, categorical data, and status information.
     
+    Args:
+        db: Database session
+    
     Returns:
         Dictionary with app names as keys and their statistics as values
     """
-    if not statistics_store:
+    # Get recent statistics (last 24 hours)
+    end_time = datetime.now()
+    start_time = end_time - timedelta(days=1)
+    
+    db_stats = StatisticRepository.get_statistics(
+        db=db,
+        start_time=start_time,
+        end_time=end_time,
+        limit=10000,
+    )
+    
+    if not db_stats:
         return {"apps": {}, "total_apps": 0}
     
     apps_data: Dict[str, Any] = {}
     
     # Group statistics by source app
-    for stat in statistics_store:
-        app_name = stat.source_app
+    for db_stat in db_stats:
+        app_name = db_stat.source_app
         
         if app_name not in apps_data:
             apps_data[app_name] = {
@@ -271,44 +330,42 @@ async def get_statistics_by_app() -> Dict[str, Any]:
             }
         
         apps_data[app_name]["total_metrics"] += 1
-        apps_data[app_name]["metrics"].add(stat.metric_name)
+        apps_data[app_name]["metrics"].add(db_stat.metric_name)
         
         # Categorize by type
-        stat_dict = stat.model_dump()
-        
-        if hasattr(stat, 'status') and stat.status:
+        if db_stat.status:
             # Status statistic
             apps_data[app_name]["status"].append({
-                "metric_name": stat.metric_name,
-                "status": stat.status,
-                "status_level": stat.status_level,
-                "message": getattr(stat, 'message', ''),
-                "timestamp": stat.timestamp,
+                "metric_name": db_stat.metric_name,
+                "status": db_stat.status,
+                "status_level": db_stat.status_level,
+                "message": db_stat.message or '',
+                "timestamp": db_stat.timestamp,
             })
-        elif hasattr(stat, 'categories') and stat.categories:
-            # Categorical statistic
+        elif db_stat.json_value:
+            # Categorical statistic (categories stored in json_value)
             apps_data[app_name]["categorical"].append({
-                "metric_name": stat.metric_name,
-                "categories": stat.categories,
-                "unit": stat.unit,
-                "timestamp": stat.timestamp,
+                "metric_name": db_stat.metric_name,
+                "categories": db_stat.json_value,
+                "unit": db_stat.unit,
+                "timestamp": db_stat.timestamp,
             })
-        elif hasattr(stat, 'interval') and stat.interval:
+        elif db_stat.interval:
             # Time series statistic
             apps_data[app_name]["timeseries"].append({
-                "metric_name": stat.metric_name,
-                "value": stat.value,
-                "unit": stat.unit,
-                "timestamp": stat.timestamp,
-                "interval": stat.interval,
+                "metric_name": db_stat.metric_name,
+                "value": db_stat.numeric_value,
+                "unit": db_stat.unit,
+                "timestamp": db_stat.timestamp,
+                "interval": db_stat.interval,
             })
-        elif hasattr(stat, 'value') and stat.value is not None:
+        elif db_stat.numeric_value is not None:
             # KPI/Counter statistic
             apps_data[app_name]["kpis"].append({
-                "metric_name": stat.metric_name,
-                "value": stat.value,
-                "unit": stat.unit,
-                "timestamp": stat.timestamp,
+                "metric_name": db_stat.metric_name,
+                "value": db_stat.numeric_value,
+                "unit": db_stat.unit,
+                "timestamp": db_stat.timestamp,
             })
     
     # Convert metrics set to list for JSON serialization
@@ -321,3 +378,63 @@ async def get_statistics_by_app() -> Dict[str, Any]:
         "total_apps": len(apps_data),
         "app_names": sorted(list(apps_data.keys())),
     }
+
+
+# Helper functions
+
+def _db_stat_to_dict(db_stat: StatisticDB) -> Dict[str, Any]:
+    """Convert database statistic to dictionary."""
+    result = {
+        "id": db_stat.id,
+        "source_app": db_stat.source_app,
+        "metric_name": db_stat.metric_name,
+        "timestamp": db_stat.timestamp,
+        "unit": db_stat.unit,
+        "aggregation_type": db_stat.aggregation_type,
+        "visualization_hint": db_stat.visualization_hint,
+        "created_at": db_stat.created_at,
+    }
+    
+    # Add type-specific fields
+    if db_stat.numeric_value is not None:
+        result["value"] = db_stat.numeric_value
+    if db_stat.string_value is not None:
+        result["value"] = db_stat.string_value
+    if db_stat.json_value is not None:
+        result["categories"] = db_stat.json_value
+    if db_stat.interval:
+        result["interval"] = db_stat.interval
+    if db_stat.status:
+        result["status"] = db_stat.status
+        result["status_level"] = db_stat.status_level
+        result["message"] = db_stat.message
+    if db_stat.tags:
+        result["tags"] = db_stat.tags
+    if db_stat.stat_metadata:
+        result["metadata"] = db_stat.stat_metadata
+    
+    return result
+
+
+def _db_stat_to_base_statistic(db_stat: StatisticDB) -> BaseStatistic:
+    """Convert database statistic to BaseStatistic model."""
+    # Determine value
+    value = None
+    if db_stat.numeric_value is not None:
+        value = db_stat.numeric_value
+    elif db_stat.string_value is not None:
+        value = db_stat.string_value
+    elif db_stat.json_value is not None:
+        value = db_stat.json_value
+    
+    return BaseStatistic(
+        source_app=db_stat.source_app,
+        metric_name=db_stat.metric_name,
+        timestamp=db_stat.timestamp,
+        value=value if value is not None else 0,
+        unit=db_stat.unit,
+        aggregation_type=db_stat.aggregation_type,
+        visualization_hint=db_stat.visualization_hint,
+        tags=db_stat.tags,
+        metadata=db_stat.metadata,
+    )

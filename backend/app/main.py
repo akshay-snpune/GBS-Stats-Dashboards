@@ -12,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes import statistics, registry
+from app.db import init_db
 from app.utils.logger import setup_logger
 
 logger = setup_logger(__name__)
@@ -25,7 +26,16 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """
     # Startup
     logger.info("Starting GBS Statistics Aggregation Platform")
-    logger.info("Initializing services...")
+    logger.info("Initializing database...")
+    
+    try:
+        init_db()
+        logger.info("Database initialized successfully")
+    except Exception as e:
+        logger.error(f"Failed to initialize database: {e}")
+        raise
+    
+    logger.info("Application startup complete")
     
     yield
     

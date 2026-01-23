@@ -5,9 +5,13 @@ Endpoints for registering and managing external applications.
 """
 
 from typing import List
+from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, status, Depends
+from sqlalchemy.orm import Session
 
+from app.db import get_db
+from app.db.repository import RegisteredAppRepository
 from app.schemas import (
     AppRegistrationRequest,
     AppRegistrationResponse,
@@ -18,9 +22,6 @@ from app.utils.logger import setup_logger
 
 logger = setup_logger(__name__)
 router = APIRouter()
-
-# In-memory storage (in production, use a database)
-registered_apps: dict[str, RegisteredApp] = {}
 
 
 @router.post(
@@ -33,6 +34,7 @@ registered_apps: dict[str, RegisteredApp] = {}
 )
 async def register_application(
     request: AppRegistrationRequest,
+    db: Session = Depends(get_db),
 ) -> AppRegistrationResponse:
     """
     Register a new external application.
@@ -41,6 +43,7 @@ async def register_application(
     
     Args:
         request: Application registration details
+        db: Database session
         
     Returns:
         Registration confirmation
@@ -48,7 +51,9 @@ async def register_application(
     Raises:
         HTTPException: If application is already registered
     """
-    if request.app_name in registered_apps:
+    # Check if app already exists
+    existing_app = RegisteredAppRepository.get_app_by_name(db, request.app_name)
+    if existing_app:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Application '{request.app_name}' is already registered",
@@ -62,7 +67,7 @@ async def register_application(
         collection_interval_minutes=request.collection_interval_minutes,
     )
     
-    registered_apps[request.app_name] = app
+    RegisteredAppRepository.create_app(db, app)
     
     logger.info(f"Registered application: {request.app_name}")
     
@@ -77,14 +82,36 @@ async def register_application(
     "/",
     response_model=List[RegisteredApp],
 )
-async def list_applications() -> List[RegisteredApp]:
+async def list_applications(
+    active_only: bool = False,
+    db: Session = Depends(get_db),
+) -> List[RegisteredApp]:
     """
     List all registered applications.
+    
+    Args:
+        active_only: Return only active applications
+        db: Database session
     
     Returns:
         List of registered applications
     """
-    return list(registered_apps.values())
+    db_apps = RegisteredAppRepository.get_all_apps(db, active_only=active_only)
+    
+    # Convert to pydantic models
+    return [
+        RegisteredApp(
+            app_name=app.app_name,
+            app_url=app.app_url,
+            statistics_endpoint=app.statistics_endpoint,
+            description=app.description,
+            registered_at=app.registered_at,
+            last_collected=app.last_collected,
+            is_active=app.is_active,
+            collection_interval_minutes=app.collection_interval_minutes,
+        )
+        for app in db_apps
+    ]
 
 
 @router.get(
@@ -94,12 +121,16 @@ async def list_applications() -> List[RegisteredApp]:
         404: {"model": ErrorResponse, "description": "Application not found"},
     },
 )
-async def get_application(app_name: str) -> RegisteredApp:
+async def get_application(
+    app_name: str,
+    db: Session = Depends(get_db),
+) -> RegisteredApp:
     """
     Get details of a specific registered application.
     
     Args:
         app_name: Name of the application
+        db: Database session
         
     Returns:
         Application details
@@ -107,13 +138,23 @@ async def get_application(app_name: str) -> RegisteredApp:
     Raises:
         HTTPException: If application is not found
     """
-    if app_name not in registered_apps:
+    db_app = RegisteredAppRepository.get_app_by_name(db, app_name)
+    if not db_app:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Application '{app_name}' not found",
         )
     
-    return registered_apps[app_name]
+    return RegisteredApp(
+        app_name=db_app.app_name,
+        app_url=db_app.app_url,
+        statistics_endpoint=db_app.statistics_endpoint,
+        description=db_app.description,
+        registered_at=db_app.registered_at,
+        last_collected=db_app.last_collected,
+        is_active=db_app.is_active,
+        collection_interval_minutes=db_app.collection_interval_minutes,
+    )
 
 
 @router.delete(
@@ -123,23 +164,27 @@ async def get_application(app_name: str) -> RegisteredApp:
         404: {"model": ErrorResponse, "description": "Application not found"},
     },
 )
-async def unregister_application(app_name: str) -> None:
+async def unregister_application(
+    app_name: str,
+    db: Session = Depends(get_db),
+) -> None:
     """
     Unregister an application.
     
     Args:
         app_name: Name of the application to unregister
+        db: Database session
         
     Raises:
         HTTPException: If application is not found
     """
-    if app_name not in registered_apps:
+    deleted = RegisteredAppRepository.delete_app(db, app_name)
+    if not deleted:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Application '{app_name}' not found",
         )
     
-    del registered_apps[app_name]
     logger.info(f"Unregistered application: {app_name}")
 
 
@@ -150,12 +195,16 @@ async def unregister_application(app_name: str) -> None:
         404: {"model": ErrorResponse, "description": "Application not found"},
     },
 )
-async def toggle_application_status(app_name: str) -> RegisteredApp:
+async def toggle_application_status(
+    app_name: str,
+    db: Session = Depends(get_db),
+) -> RegisteredApp:
     """
     Toggle application active status.
     
     Args:
         app_name: Name of the application
+        db: Database session
         
     Returns:
         Updated application details
@@ -163,16 +212,23 @@ async def toggle_application_status(app_name: str) -> RegisteredApp:
     Raises:
         HTTPException: If application is not found
     """
-    if app_name not in registered_apps:
+    db_app = RegisteredAppRepository.toggle_app_status(db, app_name)
+    if not db_app:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Application '{app_name}' not found",
         )
     
-    app = registered_apps[app_name]
-    app.is_active = not app.is_active
-    
-    status_text = "activated" if app.is_active else "deactivated"
+    status_text = "activated" if db_app.is_active else "deactivated"
     logger.info(f"Application '{app_name}' {status_text}")
     
-    return app
+    return RegisteredApp(
+        app_name=db_app.app_name,
+        app_url=db_app.app_url,
+        statistics_endpoint=db_app.statistics_endpoint,
+        description=db_app.description,
+        registered_at=db_app.registered_at,
+        last_collected=db_app.last_collected,
+        is_active=db_app.is_active,
+        collection_interval_minutes=db_app.collection_interval_minutes,
+    )

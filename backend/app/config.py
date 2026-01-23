@@ -19,6 +19,15 @@ class Settings(BaseSettings):
     # CORS
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
     
+    # Database
+    # Use SQLite for development, MySQL for production
+    # SQLite: "sqlite:///./gbs_stats.db"
+    # MySQL: "mysql+pymysql://root:password@localhost:3306/gbs_stats"
+    database_url: str = "sqlite:///./gbs_stats.db"
+    database_echo: bool = False
+    database_pool_size: int = 5
+    database_max_overflow: int = 10
+    
     # Statistics
     max_statistics_per_request: int = 1000
     default_aggregation_window_minutes: int = 60
