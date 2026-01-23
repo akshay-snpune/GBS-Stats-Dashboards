@@ -6,7 +6,7 @@ The GBS Statistics Dashboard supports **5 different statistic signature types**,
 
 ---
 
-## Table of Contents
+## Table of Contents 
 
 1. [BaseStatistic](#1-basestatistic) - Core contract for all statistics
 2. [CounterStatistic](#2-counterstatistic) - Simple counters and totals
