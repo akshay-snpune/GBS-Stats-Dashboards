@@ -5,7 +5,7 @@
  * Displays time-series data as a line chart using Chart.js
  */
 
-import { ref, computed, onMounted, watch } from 'vue'
+import { computed } from 'vue'
 import { Line } from 'vue-chartjs'
 import {
   Chart as ChartJS,

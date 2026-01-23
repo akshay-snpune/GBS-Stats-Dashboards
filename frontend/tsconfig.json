@@ -8,6 +8,8 @@
     "paths": {
       "@/*": ["./src/*"]
     },
+    "types": ["node"],
+    "moduleResolution": "bundler",
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,

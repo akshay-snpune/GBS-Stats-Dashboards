@@ -92,6 +92,8 @@ class CategoricalStatistic(BaseStatistic):
     class Config:
         """Pydantic model configuration."""
         
+        populate_by_name = True
+        
         json_schema_extra = {
             "examples": [
                 {

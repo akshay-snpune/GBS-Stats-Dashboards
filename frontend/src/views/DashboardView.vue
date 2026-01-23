@@ -51,6 +51,29 @@ function stopAutoRefresh() {
   }
 }
 
+function getUniqueTimeSeriesMetrics(): string[] {
+  if (!dashboardData.value) return []
+  const metrics = new Set(dashboardData.value.timeseries.map((ts: any) => ts.metric_name))
+  return Array.from(metrics).slice(0, 4) // Limit to 4 charts
+}
+
+function getTimeSeriesData(metricName: string) {
+  if (!dashboardData.value) return []
+  return dashboardData.value.timeseries
+    .filter((ts: any) => ts.metric_name === metricName)
+    .map((ts: any) => ({
+      timestamp: ts.timestamp,
+      value: ts.value
+    }))
+}
+
+function getSourceTableData(): any[][] {
+  if (!dashboardData.value) return []
+  return Object.entries(dashboardData.value.by_source)
+    .map(([source, count]) => [source, count])
+    .sort((a, b) => (b[1] as number) - (a[1] as number))
+}
+
 onMounted(() => {
   loadDashboardData()
   startAutoRefresh()
@@ -206,35 +229,6 @@ onMounted(() => {
     </div>
   </div>
 </template>
-
-<script lang="ts">
-export default {
-  methods: {
-    getUniqueTimeSeriesMetrics(): string[] {
-      if (!this.dashboardData) return []
-      const metrics = new Set(this.dashboardData.timeseries.map((ts: any) => ts.metric_name))
-      return Array.from(metrics).slice(0, 4) // Limit to 4 charts
-    },
-    
-    getTimeSeriesData(metricName: string) {
-      if (!this.dashboardData) return []
-      return this.dashboardData.timeseries
-        .filter((ts: any) => ts.metric_name === metricName)
-        .map((ts: any) => ({
-          timestamp: ts.timestamp,
-          value: ts.value
-        }))
-    },
-    
-    getSourceTableData(): any[][] {
-      if (!this.dashboardData) return []
-      return Object.entries(this.dashboardData.by_source)
-        .map(([source, count]) => [source, count])
-        .sort((a, b) => (b[1] as number) - (a[1] as number))
-    }
-  }
-}
-</script>
 
 <style scoped>
 .dashboard {

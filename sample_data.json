@@ -1,0 +1,202 @@
+{
+  "statistics": [
+    {
+      "source_app": "user-service",
+      "metric_name": "total_users",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "value": 1250,
+      "unit": "users",
+      "aggregation_type": "sum",
+      "visualization_hint": "kpi_card",
+      "tags": {
+        "environment": "production"
+      }
+    },
+    {
+      "source_app": "user-service",
+      "metric_name": "active_sessions",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "value": 342,
+      "unit": "sessions",
+      "aggregation_type": "sum",
+      "visualization_hint": "kpi_card"
+    },
+    {
+      "source_app": "sales-service",
+      "metric_name": "daily_revenue",
+      "timestamp": "2026-01-23T08:00:00Z",
+      "value": 35420.25,
+      "unit": "USD",
+      "aggregation_type": "sum",
+      "visualization_hint": "line_chart",
+      "interval": "hour"
+    },
+    {
+      "source_app": "sales-service",
+      "metric_name": "daily_revenue",
+      "timestamp": "2026-01-23T09:00:00Z",
+      "value": 42150.75,
+      "unit": "USD",
+      "aggregation_type": "sum",
+      "visualization_hint": "line_chart",
+      "interval": "hour"
+    },
+    {
+      "source_app": "sales-service",
+      "metric_name": "daily_revenue",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "value": 45230.50,
+      "unit": "USD",
+      "aggregation_type": "sum",
+      "visualization_hint": "line_chart",
+      "interval": "hour"
+    },
+    {
+      "source_app": "sales-service",
+      "metric_name": "daily_revenue",
+      "timestamp": "2026-01-23T11:00:00Z",
+      "value": 48920.00,
+      "unit": "USD",
+      "aggregation_type": "sum",
+      "visualization_hint": "line_chart",
+      "interval": "hour"
+    },
+    {
+      "source_app": "api-gateway",
+      "metric_name": "requests_per_second",
+      "timestamp": "2026-01-23T09:00:00Z",
+      "value": 1250,
+      "unit": "requests",
+      "aggregation_type": "avg",
+      "visualization_hint": "line_chart",
+      "interval": "hour"
+    },
+    {
+      "source_app": "api-gateway",
+      "metric_name": "requests_per_second",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "value": 1420,
+      "unit": "requests",
+      "aggregation_type": "avg",
+      "visualization_hint": "line_chart",
+      "interval": "hour"
+    },
+    {
+      "source_app": "api-gateway",
+      "metric_name": "requests_per_second",
+      "timestamp": "2026-01-23T11:00:00Z",
+      "value": 1580,
+      "unit": "requests",
+      "aggregation_type": "avg",
+      "visualization_hint": "line_chart",
+      "interval": "hour"
+    },
+    {
+      "source_app": "analytics-service",
+      "metric_name": "user_types",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "categories": {
+        "free": 850,
+        "premium": 320,
+        "enterprise": 80
+      },
+      "unit": "users",
+      "aggregation_type": "count",
+      "visualization_hint": "pie_chart"
+    },
+    {
+      "source_app": "analytics-service",
+      "metric_name": "traffic_sources",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "categories": {
+        "organic": 450,
+        "paid": 280,
+        "direct": 320,
+        "referral": 200
+      },
+      "unit": "visitors",
+      "aggregation_type": "count",
+      "visualization_hint": "bar_chart"
+    },
+    {
+      "source_app": "sales-service",
+      "metric_name": "sales_by_category",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "categories": {
+        "electronics": 12500.00,
+        "clothing": 8300.00,
+        "books": 3200.00,
+        "home": 5800.00,
+        "sports": 4200.00
+      },
+      "unit": "USD",
+      "aggregation_type": "sum",
+      "visualization_hint": "pie_chart"
+    },
+    {
+      "source_app": "monitoring-service",
+      "metric_name": "api_gateway_health",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "status": "healthy",
+      "status_level": "success",
+      "message": "All systems operational",
+      "unit": "status",
+      "aggregation_type": "last",
+      "visualization_hint": "status_badge"
+    },
+    {
+      "source_app": "monitoring-service",
+      "metric_name": "database_health",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "status": "healthy",
+      "status_level": "success",
+      "message": "Response time: 15ms",
+      "unit": "status",
+      "aggregation_type": "last",
+      "visualization_hint": "status_badge"
+    },
+    {
+      "source_app": "monitoring-service",
+      "metric_name": "cache_health",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "status": "degraded",
+      "status_level": "warning",
+      "message": "High memory usage: 85%",
+      "unit": "status",
+      "aggregation_type": "last",
+      "visualization_hint": "status_badge"
+    },
+    {
+      "source_app": "user-service",
+      "metric_name": "new_signups",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "value": 45,
+      "unit": "users",
+      "aggregation_type": "sum",
+      "visualization_hint": "kpi_card"
+    },
+    {
+      "source_app": "payment-service",
+      "metric_name": "total_transactions",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "value": 523,
+      "unit": "transactions",
+      "aggregation_type": "sum",
+      "visualization_hint": "kpi_card"
+    },
+    {
+      "source_app": "payment-service",
+      "metric_name": "payment_methods",
+      "timestamp": "2026-01-23T10:00:00Z",
+      "categories": {
+        "credit_card": 320,
+        "debit_card": 145,
+        "paypal": 42,
+        "bank_transfer": 16
+      },
+      "unit": "transactions",
+      "aggregation_type": "count",
+      "visualization_hint": "pie_chart"
+    }
+  ]
+}

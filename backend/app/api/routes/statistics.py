@@ -57,14 +57,14 @@ async def ingest_statistics(
             # Try to parse as specific types first, fall back to base
             stat: BaseStatistic
             
-            # Determine type based on fields
-            if "categories" in stat_data or stat_data.get("value") and isinstance(stat_data.get("value"), dict):
+            # Determine type based on fields (checking both field names and aliases)
+            if "categories" in stat_data or (stat_data.get("value") and isinstance(stat_data.get("value"), dict)):
                 stat = CategoricalStatistic(**stat_data)
-            elif "status" in stat_data or stat_data.get("status_level"):
+            elif "status" in stat_data or "status_level" in stat_data:
                 stat = StatusStatistic(**stat_data)
             elif "interval" in stat_data:
                 stat = TimeSeriesStatistic(**stat_data)
-            elif isinstance(stat_data.get("value"), (int, float)) and "increment" in stat_data:
+            elif isinstance(stat_data.get("value"), (int, float)) and ("increment" in stat_data or "counter" in stat_data.get("metric_name", "").lower()):
                 stat = CounterStatistic(**stat_data)
             else:
                 stat = BaseStatistic(**stat_data)
