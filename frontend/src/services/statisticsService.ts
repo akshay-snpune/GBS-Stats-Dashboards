@@ -80,6 +80,18 @@ class StatisticsService {
   }
 
   /**
+   * Get statistics organized by application
+   */
+  async getStatisticsByApp(): Promise<{
+    apps: Record<string, any>
+    total_apps: number
+    app_names: string[]
+  }> {
+    const response = await this.api.get('/stats/by-app')
+    return response.data
+  }
+
+  /**
    * Register a new application
    */
   async registerApplication(data: {

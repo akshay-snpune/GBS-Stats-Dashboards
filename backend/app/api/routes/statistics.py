@@ -235,3 +235,89 @@ async def list_metrics() -> Dict[str, Any]:
         "total_metrics": len(metrics),
         "total_sources": len(sources),
     }
+
+
+@router.get(
+    "/by-app",
+)
+async def get_statistics_by_app() -> Dict[str, Any]:
+    """
+    Get statistics organized by source application.
+    
+    Returns detailed breakdown of each application's statistics including
+    KPIs, time series, categorical data, and status information.
+    
+    Returns:
+        Dictionary with app names as keys and their statistics as values
+    """
+    if not statistics_store:
+        return {"apps": {}, "total_apps": 0}
+    
+    apps_data: Dict[str, Any] = {}
+    
+    # Group statistics by source app
+    for stat in statistics_store:
+        app_name = stat.source_app
+        
+        if app_name not in apps_data:
+            apps_data[app_name] = {
+                "app_name": app_name,
+                "total_metrics": 0,
+                "kpis": [],
+                "timeseries": [],
+                "categorical": [],
+                "status": [],
+                "metrics": set(),
+            }
+        
+        apps_data[app_name]["total_metrics"] += 1
+        apps_data[app_name]["metrics"].add(stat.metric_name)
+        
+        # Categorize by type
+        stat_dict = stat.model_dump()
+        
+        if hasattr(stat, 'status') and stat.status:
+            # Status statistic
+            apps_data[app_name]["status"].append({
+                "metric_name": stat.metric_name,
+                "status": stat.status,
+                "status_level": stat.status_level,
+                "message": getattr(stat, 'message', ''),
+                "timestamp": stat.timestamp,
+            })
+        elif hasattr(stat, 'categories') and stat.categories:
+            # Categorical statistic
+            apps_data[app_name]["categorical"].append({
+                "metric_name": stat.metric_name,
+                "categories": stat.categories,
+                "unit": stat.unit,
+                "timestamp": stat.timestamp,
+            })
+        elif hasattr(stat, 'interval') and stat.interval:
+            # Time series statistic
+            apps_data[app_name]["timeseries"].append({
+                "metric_name": stat.metric_name,
+                "value": stat.value,
+                "unit": stat.unit,
+                "timestamp": stat.timestamp,
+                "interval": stat.interval,
+            })
+        elif hasattr(stat, 'value') and stat.value is not None:
+            # KPI/Counter statistic
+            apps_data[app_name]["kpis"].append({
+                "metric_name": stat.metric_name,
+                "value": stat.value,
+                "unit": stat.unit,
+                "timestamp": stat.timestamp,
+            })
+    
+    # Convert metrics set to list for JSON serialization
+    for app_name in apps_data:
+        apps_data[app_name]["metrics"] = sorted(list(apps_data[app_name]["metrics"]))
+        apps_data[app_name]["unique_metrics"] = len(apps_data[app_name]["metrics"])
+    
+    return {
+        "apps": apps_data,
+        "total_apps": len(apps_data),
+        "app_names": sorted(list(apps_data.keys())),
+    }
