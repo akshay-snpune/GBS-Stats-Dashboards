@@ -41,7 +41,7 @@ async function seed() {
     });
 
     const appCounts: Record<string, number> = {};
-    stats.forEach(stat => {
+    stats.forEach((stat: { sourceApp: string }) => {
       appCounts[stat.sourceApp] = (appCounts[stat.sourceApp] || 0) + 1;
     });
 
