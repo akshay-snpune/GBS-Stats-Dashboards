@@ -5,7 +5,7 @@
  * Main dashboard page that displays all statistics
  */
 
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onUnmounted, computed } from 'vue'
 import statisticsService from '@/services/statisticsService'
 import type { DashboardSummary } from '@/models/statistics'
 
@@ -77,6 +77,10 @@ function getSourceTableData(): any[][] {
 onMounted(() => {
   loadDashboardData()
   startAutoRefresh()
+})
+
+onUnmounted(() => {
+  stopAutoRefresh()
 })
 </script>
 
